@@ -280,7 +280,7 @@ def ler_trechos(conteudo: str) -> list[tuple[float, str]] | None:
     return sorted(trechos) if trechos else None
 
 
-def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float, voz: str,
+def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float | None, voz: str,
                    velocidade: str, tom: str, pasta: Path, destino: Path) -> list[Palavra]:
     """Gera cada trecho, encaixa no tempo certo e junta numa só faixa."""
     entradas, filtros, todas = [], [], []
@@ -288,14 +288,16 @@ def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float, voz: str,
         mp3 = pasta / f"trecho{i:02d}.mp3"
         palavras = sintetizar(texto, voz, velocidade, tom, mp3)
         dur = duracao(mp3)
-        vaga = (trechos[i + 1][0] if i + 1 < len(trechos) else fim_total) - inicio
+        proximo = trechos[i + 1][0] if i + 1 < len(trechos) else fim_total
+        vaga = (proximo - inicio) if proximo is not None else float("inf")
         fator = 1.0
         if dur > vaga * 0.97:
             fator = min(dur / (vaga * 0.95), ACELERACAO_MAX)
             if dur / fator > vaga:
                 print(f"⚠️  Trecho [{inicio:.0f}s] ficou {dur / fator - vaga:.1f}s mais longo "
                       f"que o espaço ({vaga:.1f}s). Encurte o texto.")
-        print(f"   [{inicio:5.1f}s] {dur:4.1f}s de fala em {vaga:4.1f}s"
+        espaco = f"{vaga:4.1f}s" if vaga != float("inf") else "tempo livre"
+        print(f"   [{inicio:5.1f}s] {dur:4.1f}s de fala em {espaco}"
               + (f" (acelerado {fator:.2f}x)" if fator > 1 else ""))
         entradas += ["-i", str(mp3)]
         atraso = int(inicio * 1000)
@@ -304,8 +306,8 @@ def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float, voz: str,
         todas += [Palavra(p.texto, inicio + p.inicio / fator, inicio + p.fim / fator)
                   for p in palavras]
     rotulos = "".join(f"[t{i}]" for i in range(len(trechos)))
-    filtros.append(f"{rotulos}amix=inputs={len(trechos)}:normalize=0,"
-                   f"apad,atrim=0:{fim_total:.3f}[a]")
+    corte = f",apad,atrim=0:{fim_total:.3f}" if fim_total else ""
+    filtros.append(f"{rotulos}amix=inputs={len(trechos)}:normalize=0{corte}[a]")
     subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *entradas,
                     "-filter_complex", ";".join(filtros), "-map", "[a]",
                     "-ac", "1", str(destino)], check=True)
@@ -338,6 +340,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="posição vertical da legenda, de 0 (topo) a 1920 (padrão: 1150)")
     ap.add_argument("--cor-destaque", default="#FFE600", help="cor da palavra falada (#RRGGBB)")
     ap.add_argument("--cor-fundo", default="#111111", help="cor do fundo quando não há vídeo")
+    ap.add_argument("--duracao", type=float,
+                    help="duração total do áudio em segundos (roteiro com tempos, sem vídeo)")
     ap.add_argument("--so-audio", action="store_true", help="gera só o MP3 + legenda .srt (sem vídeo)")
     args = ap.parse_args(argv)
 
@@ -352,8 +356,8 @@ def main(argv: list[str] | None = None) -> None:
     conteudo = args.roteiro.read_text(encoding="utf-8")
     trechos = ler_trechos(conteudo)
     texto = " ".join(conteudo.split())
-    if trechos and not args.video:
-        sys.exit("Roteiro com marcações de tempo precisa de um vídeo (-v).")
+    if trechos and not args.video and not args.so_audio:
+        sys.exit("Roteiro com marcações de tempo precisa de um vídeo (-v) ou de --so-audio.")
     if not texto:
         sys.exit("O roteiro está vazio.")
     voz = VOZES.get(args.voz.lower(), args.voz)
@@ -364,7 +368,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"🎙️  Gerando narração com {voz} ({args.velocidade})...")
         total = None
         if trechos:
-            total = duracao(args.video)
+            total = duracao(args.video) if args.video else args.duracao
             mp3 = pasta / "narracao.wav"
             palavras = narrar_trechos(trechos, total, voz, args.velocidade,
                                       args.tom, pasta, mp3)
