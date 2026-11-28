@@ -266,6 +266,26 @@ def _tem_audio(arquivo: Path) -> bool:
 MARCA = re.compile(r"^\s*\[(\d+):(\d{1,2}(?:\.\d+)?)\]\s*(.*)$")
 ACELERACAO_MAX = 1.35  # acelera a fala no máximo 35% para caber no trecho
 
+# Tratamento "suave": deixa a voz sintética menos metálica e mais próxima de
+# uma gravação real (mais corpo nos graves, menos chiado, compressão leve e
+# um ambiente bem sutil para não soar "seca").
+FILTRO_SUAVE = ",".join([
+    "aresample=48000",
+    "highpass=f=70",
+    "equalizer=f=180:t=q:w=1:g=2.5",     # calor/corpo
+    "equalizer=f=3200:t=q:w=1.4:g=-2",   # tira o tom anasalado/metálico
+    "deesser=i=0.35",                    # suaviza os "s"
+    "treble=g=-3.5:f=8000",              # menos chiado digital
+    "acompressor=threshold=-22dB:ratio=2:attack=12:release=200:makeup=1.6",
+    "aecho=0.9:0.75:23|41:0.09|0.05",    # ambiente sutil, quase imperceptível
+])
+
+
+def suavizar(entrada: Path, saida: Path) -> None:
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(entrada), "-af", FILTRO_SUAVE, "-ac", "1",
+                    str(saida)], check=True)
+
 
 def ler_trechos(conteudo: str) -> list[tuple[float, str]] | None:
     """Devolve [(inicio_s, texto), ...] se o roteiro tiver marcações de tempo."""
@@ -286,10 +306,23 @@ def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float | None, vo
     entradas, filtros, todas = [], [], []
     for i, (inicio, texto) in enumerate(trechos):
         mp3 = pasta / f"trecho{i:02d}.mp3"
-        palavras = sintetizar(texto, voz, velocidade, tom, mp3)
-        dur = duracao(mp3)
         proximo = trechos[i + 1][0] if i + 1 < len(trechos) else fim_total
         vaga = (proximo - inicio) if proximo is not None else float("inf")
+        base = int(velocidade.rstrip("%"))
+        ajuste = 0
+        for _ in range(3):
+            vel = f"{base + ajuste:+d}%"
+            palavras = sintetizar(texto, voz, vel, tom, mp3)
+            bruto = duracao(mp3)
+            # corta o silêncio que o serviço coloca antes e depois da fala
+            corte_ini = max(0.0, palavras[0].inicio - 0.05) if palavras else 0.0
+            corte_fim = min(bruto, palavras[-1].fim + 0.25) if palavras else bruto
+            dur = corte_fim - corte_ini
+            if dur <= vaga * 0.97 or ajuste >= 30:
+                break
+            # não coube: a própria voz fala um pouco mais rápido (soa natural,
+            # ao contrário de acelerar o áudio depois de pronto)
+            ajuste = min(30, ajuste + int((dur / (vaga * 0.95) - 1) * 100) + 2)
         fator = 1.0
         if dur > vaga * 0.97:
             fator = min(dur / (vaga * 0.95), ACELERACAO_MAX)
@@ -298,12 +331,15 @@ def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float | None, vo
                       f"que o espaço ({vaga:.1f}s). Encurte o texto.")
         espaco = f"{vaga:4.1f}s" if vaga != float("inf") else "tempo livre"
         print(f"   [{inicio:5.1f}s] {dur:4.1f}s de fala em {espaco}"
+              + (f" (voz {vel})" if ajuste else "")
               + (f" (acelerado {fator:.2f}x)" if fator > 1 else ""))
         entradas += ["-i", str(mp3)]
         atraso = int(inicio * 1000)
-        filtros.append(f"[{i}:a]aresample=44100,atempo={fator:.4f},"
+        filtros.append(f"[{i}:a]atrim={corte_ini:.3f}:{corte_fim:.3f},asetpts=PTS-STARTPTS,"
+                       f"aresample=44100,atempo={fator:.4f},"
                        f"adelay={atraso}|{atraso}[t{i}]")
-        todas += [Palavra(p.texto, inicio + p.inicio / fator, inicio + p.fim / fator)
+        todas += [Palavra(p.texto, inicio + (p.inicio - corte_ini) / fator,
+                          inicio + (p.fim - corte_ini) / fator)
                   for p in palavras]
     rotulos = "".join(f"[t{i}]" for i in range(len(trechos)))
     corte = f",apad,atrim=0:{fim_total:.3f}" if fim_total else ""
@@ -328,7 +364,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("-o", "--saida", type=Path, help="arquivo final (padrão: <roteiro>.mp4)")
     ap.add_argument("--voz", default="antonio",
                     help=f"{', '.join(VOZES)} ou o nome completo de uma voz edge-tts (padrão: antonio)")
-    ap.add_argument("--velocidade", default="+10%", help="ex.: +0%%, +15%%, -10%% (padrão: +10%%)")
+    ap.add_argument("--velocidade", default="+0%", help="ex.: +0%%, +10%%, -10%% (padrão: +0%%, ritmo natural)")
     ap.add_argument("--tom", default="+0Hz", help="ex.: +5Hz, -5Hz (padrão: +0Hz)")
     ap.add_argument("--volume-musica", type=float, default=0.25, help="0 a 1 (padrão: 0.25)")
     ap.add_argument("--manter-audio", action="store_true", help="mantém (baixinho) o som original do vídeo")
@@ -342,6 +378,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--cor-fundo", default="#111111", help="cor do fundo quando não há vídeo")
     ap.add_argument("--duracao", type=float,
                     help="duração total do áudio em segundos (roteiro com tempos, sem vídeo)")
+    ap.add_argument("--voz-crua", action="store_true",
+                    help="não aplica o tratamento que deixa a voz mais natural")
     ap.add_argument("--so-audio", action="store_true", help="gera só o MP3 + legenda .srt (sem vídeo)")
     args = ap.parse_args(argv)
 
@@ -376,8 +414,13 @@ def main(argv: list[str] | None = None) -> None:
             mp3 = pasta / "narracao.mp3"
             palavras = sintetizar(texto, voz, args.velocidade, args.tom, mp3)
 
+        if not args.voz_crua:
+            tratada = pasta / "narracao_suave.wav"
+            suavizar(mp3, tratada)
+            mp3 = tratada
+
         if args.so_audio:
-            if trechos:
+            if trechos or not args.voz_crua:
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3),
                                 "-b:a", "192k", str(saida)], check=True)
             else:
