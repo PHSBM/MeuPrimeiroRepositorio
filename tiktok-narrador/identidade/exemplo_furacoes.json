@@ -1,0 +1,30 @@
+{
+  "recorte_y": 640,
+  "trechos": [
+    {"inicio": 0, "chamada": "GTA 6: COMO DESBLOQUEAR", "titulo": "OS FURACÕES",
+     "botao": "SALVA ESSE VÍDEO"},
+    {"inicio": 3.5, "passo": "PASSO 1", "titulo": "ACHE A FAZENDA",
+     "local": "Perto do Lago Leonida", "icone": "!",
+     "dica": "Ela é toda cercada, e quem está lá dentro não deixa você entrar."},
+    {"inicio": 14.75, "passo": "PASSO 2", "titulo": "PASSAGEM SECRETA",
+     "local": "Contêineres, pela direita", "icone": "+",
+     "dica": "Entre na máquina e empurre o contêiner laranja: embaixo tem uma passagem."},
+    {"inicio": 24, "passo": "PASSO 3", "titulo": "CUIDADO COM AS MINAS",
+     "local": "Minas terrestres e drones", "icone": "✓",
+     "dica": "Ative o foco pra ver onde estão as minas até a entrada do bunker."},
+    {"inicio": 33.5, "passo": "PASSO 4", "titulo": "FALE COM O DONO",
+     "local": "Porta do bunker", "icone": "+",
+     "dica": "Ele passa o contato e, dias depois, manda mensagem pra você voltar."},
+    {"inicio": 42.5, "passo": "PASSO 5", "titulo": "INVADA DE NOVO",
+     "local": "Caixa d'água → telhado", "icone": "!",
+     "dica": "A entrada secreta fecha. Suba na caixa d'água, pule no telhado e cuidado: vêm mais drones."},
+    {"inicio": 58.5, "passo": "PASSO 6", "titulo": "ALERTA DE FURACÃO",
+     "local": "Dentro do bunker", "icone": "!",
+     "dica": "Missão concluída! Escolha: ficar no bunker ou sair e sobreviver."},
+    {"inicio": 74, "passo": "RECOMPENSA", "titulo": "FURACÕES LIBERADOS",
+     "local": "+$5.000 e seu carro pessoal", "icone": "$",
+     "dica": "Depois disso, os furacões passam a fazer parte do clima do jogo."},
+    {"inicio": 87, "chamada": "CURTIU? ENTÃO", "titulo": "SALVA PRA TESTAR",
+     "botao": "SEGUE O GTA AGORA"}
+  ]
+}

@@ -90,3 +90,18 @@ convém encurtar. Use `--sem-legenda` quando o vídeo já tiver texto na tela; o
 sendo gerado. Para mudar a altura das legendas, use `--altura-legenda` (0 = topo, 1920 = base).
 
 > Dica: a voz `thalita` é multilíngue e costuma pronunciar melhor termos em inglês como "easter eggs".
+
+## Identidade visual do GTA Agora
+
+`identidade.py` aplica o visual do perfil a uma gameplay vertical: fundo desfocado, barra de
+progresso, selo "GTA AGORA · siga pra mais", "PASSO N" em degradê, título, janela da gameplay
+com bordas ciano/rosa, etiqueta de local e card de dica.
+
+Os textos de cada trecho ficam num JSON (veja `identidade/exemplo_furacoes.json`):
+
+```bash
+python identidade.py gameplay.mp4 identidade/exemplo_furacoes.json \
+    --audio saida/video_narrado.mp4 -o saida/final_gtaagora.mp4
+```
+
+Fontes incluídas: Anton e Montserrat (licença SIL Open Font).
