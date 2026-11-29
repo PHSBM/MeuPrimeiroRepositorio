@@ -79,7 +79,8 @@ def sintetizar(texto: str, voz: str, velocidade: str, tom: str,
     """Gera o MP3 da narração e devolve o tempo de cada palavra."""
     for tentativa in range(1, 5):  # o serviço às vezes falha; tenta de novo
         try:
-            return asyncio.run(_sintetizar(texto, voz, velocidade, tom, destino_mp3))
+            return asyncio.run(asyncio.wait_for(
+                _sintetizar(texto, voz, velocidade, tom, destino_mp3), timeout=45))
         except Exception as erro:
             if tentativa == 4:
                 raise
@@ -357,7 +358,7 @@ def narrar_fluxo(trechos: list[tuple[float, str]], fim_total: float | None, voz:
     atraso em relação à tela ficar pequeno. Soa mais natural do que variar a
     velocidade frase a frase."""
     base = int(velocidade.rstrip("%"))
-    for ajuste in range(0, 31, 4):
+    for ajuste in range(0, 25, 4):
         vel = f"{base + ajuste:+d}%"
         print(f"   ritmo {vel}...")
         pecas = []
@@ -376,7 +377,7 @@ def narrar_fluxo(trechos: list[tuple[float, str]], fim_total: float | None, voz:
             pos.append(comeco)
             cursor = comeco + (fim - ini)
         cabe = fim_total is None or cursor <= fim_total
-        if (pior <= atraso_max and cabe) or ajuste >= 28:
+        if (pior <= atraso_max and cabe) or ajuste >= 24:
             break
     print(f"   ritmo final {vel}, maior atraso em relação à tela: {pior:.1f}s")
     entradas, filtros, todas = [], [], []
