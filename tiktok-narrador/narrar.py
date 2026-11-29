@@ -349,6 +349,52 @@ def narrar_trechos(trechos: list[tuple[float, str]], fim_total: float | None, vo
                     "-ac", "1", str(destino)], check=True)
     return todas
 
+def narrar_fluxo(trechos: list[tuple[float, str]], fim_total: float | None, voz: str,
+                 velocidade: str, tom: str, pasta: Path, destino: Path,
+                 atraso_max: float = 0.7) -> list[Palavra]:
+    """Modo fluxo: ritmo único para tudo. Cada frase começa no seu tempo ou logo
+    após a anterior terminar (nunca encavala); o ritmo sobe aos poucos até o
+    atraso em relação à tela ficar pequeno. Soa mais natural do que variar a
+    velocidade frase a frase."""
+    base = int(velocidade.rstrip("%"))
+    for ajuste in range(0, 31, 4):
+        vel = f"{base + ajuste:+d}%"
+        print(f"   ritmo {vel}...")
+        pecas = []
+        for i, (_, texto) in enumerate(trechos):
+            mp3 = pasta / f"fluxo{i:02d}.mp3"
+            palavras = sintetizar(texto, voz, vel, tom, mp3)
+            bruto = duracao(mp3)
+            ini = max(0.0, palavras[0].inicio - 0.05) if palavras else 0.0
+            fim = min(bruto, palavras[-1].fim + 0.2) if palavras else bruto
+            pecas.append((mp3, palavras, ini, fim))
+        # posiciona: no tempo da tela ou logo depois da frase anterior
+        pos, cursor, pior = [], 0.0, 0.0
+        for (inicio, _), (_, _, ini, fim) in zip(trechos, pecas):
+            comeco = max(inicio, cursor + 0.08)
+            pior = max(pior, comeco - inicio)
+            pos.append(comeco)
+            cursor = comeco + (fim - ini)
+        cabe = fim_total is None or cursor <= fim_total
+        if (pior <= atraso_max and cabe) or ajuste >= 28:
+            break
+    print(f"   ritmo final {vel}, maior atraso em relação à tela: {pior:.1f}s")
+    entradas, filtros, todas = [], [], []
+    for i, ((mp3, palavras, ini, fim), comeco) in enumerate(zip(pecas, pos)):
+        entradas += ["-i", str(mp3)]
+        ms = int(comeco * 1000)
+        filtros.append(f"[{i}:a]atrim={ini:.3f}:{fim:.3f},asetpts=PTS-STARTPTS,"
+                       f"aresample=44100,adelay={ms}|{ms}[t{i}]")
+        todas += [Palavra(p.texto, comeco + p.inicio - ini, comeco + p.fim - ini)
+                  for p in palavras]
+    rotulos = "".join(f"[t{i}]" for i in range(len(pecas)))
+    corte = f",apad,atrim=0:{fim_total:.3f}" if fim_total else ""
+    filtros.append(f"{rotulos}amix=inputs={len(pecas)}:normalize=0{corte}[a]")
+    subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *entradas,
+                    "-filter_complex", ";".join(filtros), "-map", "[a]",
+                    "-ac", "1", str(destino)], check=True)
+    return todas
+
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
@@ -378,6 +424,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--cor-fundo", default="#111111", help="cor do fundo quando não há vídeo")
     ap.add_argument("--duracao", type=float,
                     help="duração total do áudio em segundos (roteiro com tempos, sem vídeo)")
+    ap.add_argument("--fluxo", action="store_true",
+                    help="roteiro com tempos: ritmo único e contínuo (frases podem atrasar "
+                         "um pouco em vez de mudar de velocidade)")
     ap.add_argument("--voz-crua", action="store_true",
                     help="não aplica o tratamento que deixa a voz mais natural")
     ap.add_argument("--so-audio", action="store_true", help="gera só o MP3 + legenda .srt (sem vídeo)")
@@ -408,8 +457,9 @@ def main(argv: list[str] | None = None) -> None:
         if trechos:
             total = duracao(args.video) if args.video else args.duracao
             mp3 = pasta / "narracao.wav"
-            palavras = narrar_trechos(trechos, total, voz, args.velocidade,
-                                      args.tom, pasta, mp3)
+            funcao = narrar_fluxo if args.fluxo else narrar_trechos
+            palavras = funcao(trechos, total, voz, args.velocidade,
+                              args.tom, pasta, mp3)
         else:
             mp3 = pasta / "narracao.mp3"
             palavras = sintetizar(texto, voz, args.velocidade, args.tom, mp3)
