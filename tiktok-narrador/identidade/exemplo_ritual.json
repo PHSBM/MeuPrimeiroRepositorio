@@ -1,0 +1,33 @@
+{
+  "recorte_y": 400,
+  "trechos": [
+    {"inicio": 0, "chamada": "GTA 6: O EASTER EGG MAIS SINISTRO", "titulo": "O RITUAL",
+     "botao": "SALVA ESSE VÍDEO"},
+    {"inicio": 5.9, "passo": "PASSO 1", "titulo": "VÁ ATÉ CAPRI",
+     "local": "Capri, o bairro chique", "icone": "!",
+     "dica": "Procure um galpão com um pentagrama desenhado no chão."},
+    {"inicio": 14.8, "passo": "PASSO 2", "titulo": "PISE NO PENTAGRAMA",
+     "local": "Gato preto na entrada", "icone": "!",
+     "dica": "As luzes se apagam. Leia a anotação: o ritual pede um sacrifício."},
+    {"inicio": 24.5, "passo": "PASSO 3", "titulo": "O SACRIFÍCIO",
+     "local": "Qualquer NPC serve", "icone": "+",
+     "dica": "Arraste um NPC até o pentagrama. Cuidado com a polícia no caminho!"},
+    {"inicio": 30.2, "passo": "PASSO 4", "titulo": "O RITUAL COMEÇA",
+     "local": "Gritos no andar de cima", "icone": "!",
+     "dica": "Você ouve a Lucia pedindo socorro... mas é uma armadilha."},
+    {"inicio": 45.2, "passo": "CUIDADO", "titulo": "VOCÊ É POSSUÍDO",
+     "local": "Arrombe a porta de cima", "icone": "★",
+     "dica": "Não era a Lucia. O tinhoso armou tudo pra possuir o Jason."},
+    {"inicio": 68.3, "passo": "PASSO 5", "titulo": "O CAL APARECE",
+     "local": "Ele fica te tentando", "icone": "!",
+     "dica": "Depois da possessão, o Cal aparece flutuando e te chama pra descer."},
+    {"inicio": 75.9, "passo": "PASSO 6", "titulo": "O CADÁVER LEVANTA",
+     "local": "Desça a escada", "icone": "!",
+     "dica": "A pessoa que você sacrificou levanta e te chama de homicida."},
+    {"inicio": 117.5, "passo": "PASSO 7", "titulo": "EXPURGUE COM FOGO",
+     "local": "Coquetel molotov", "icone": "★",
+     "dica": "Ela te persegue o tempo todo. O único jeito de acabar é com fogo."},
+    {"inicio": 137.6, "chamada": "VOCÊ TERIA CORAGEM?", "titulo": "COMENTA AÍ",
+     "botao": "SEGUE O GTA AGORA"}
+  ]
+}

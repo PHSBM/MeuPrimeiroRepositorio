@@ -122,8 +122,17 @@ def card(img: Image.Image, y: int, texto: str, icone: str = "+") -> int:
                         outline=cor + (255,), width=4)
     cx, cy, r = x0 + 70, y + h // 2, 42
     d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=cor + (255,))
-    d.text((cx, cy + 2), icone, font=fonte_montserrat(52, "ExtraBold"),
-           fill=(16, 8, 40, 255), anchor="mm")
+    if icone == "★":  # a fonte não tem a estrela: desenha um polígono
+        import math
+        pts = []
+        for k in range(10):
+            rr = 24 if k % 2 == 0 else 10
+            ang = -math.pi / 2 + k * math.pi / 5
+            pts.append((cx + rr * math.cos(ang), cy + 2 + rr * math.sin(ang)))
+        d.polygon(pts, fill=(16, 8, 40, 255))
+    else:
+        d.text((cx, cy + 2), icone, font=fonte_montserrat(52, "ExtraBold"),
+               fill=(16, 8, 40, 255), anchor="mm")
     ty = y + (h - alt_linha * len(linhas)) // 2
     for i, linha in enumerate(linhas):
         d.text((x0 + 140, ty + i * alt_linha), linha, font=f, fill=(255, 255, 255, 255))
@@ -181,7 +190,9 @@ def main() -> None:
     cfg = json.loads(args.roteiro.read_text(encoding="utf-8"))
     trechos = cfg["trechos"]
     total = duracao(args.audio or args.video)
-    recorte_y = args.recorte_y if args.recorte_y is not None else cfg.get("recorte_y", (A - JANELA_H) // 2)
+    recorte_y = args.recorte_y if args.recorte_y is not None else cfg.get("recorte_y")
+    # sem valor: centraliza a janela na altura real do vídeo (aceita qualquer formato)
+    recorte = str(recorte_y) if recorte_y is not None else f"(ih-{JANELA_H})/2"
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -199,9 +210,11 @@ def main() -> None:
 
         selo = n_base
         f = [
-            "[0:v]scale=1080:1920,setsar=1,split=2[a][b]",
-            "[a]scale=270:480,boxblur=12:2,scale=1080:1920,eq=brightness=-0.32:saturation=0.8[fundo]",
-            f"[b]crop=1080:{JANELA_H}:0:{recorte_y}[janela]",
+            # largura 1080 mantendo a proporção (vídeo 9:16 ou mais baixo)
+            f"[0:v]scale=1080:-2,setsar=1,scale=1080:'max(ih,{JANELA_H})',split=2[a][b]",
+            "[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+            "scale=270:480,boxblur=12:2,scale=1080:1920,eq=brightness=-0.32:saturation=0.8[fundo]",
+            f"[b]crop=1080:{JANELA_H}:0:{recorte}[janela]",
             f"[fundo][janela]overlay=0:{JANELA_Y}[v0]",
             f"[v0]drawbox=x=0:y={JANELA_Y - 4}:w=1080:h=5:color=0x22D3EE:t=fill,"
             f"drawbox=x=0:y={JANELA_Y + JANELA_H}:w=1080:h=5:color=0xFF2D8C:t=fill,"
